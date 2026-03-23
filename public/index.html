@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MQTT Simulator Dashboard</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 30px;
+      color: #00d4ff;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: #16213e;
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+    }
+    .card h2 {
+      font-size: 1.1rem;
+      color: #00d4ff;
+      margin-bottom: 15px;
+      border-bottom: 1px solid #0f3460;
+      padding-bottom: 10px;
+    }
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .status-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #666;
+    }
+    .status-dot.connected { background: #00ff88; }
+    .status-dot.disconnected { background: #ff4444; }
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .stat {
+      background: #0f3460;
+      padding: 10px;
+      border-radius: 5px;
+      text-align: center;
+    }
+    .stat-value {
+      font-size: 1.5rem;
+      font-weight: bold;
+      color: #00d4ff;
+    }
+    .stat-label {
+      font-size: 0.8rem;
+      color: #888;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 15px;
+    }
+    button {
+      background: #0f3460;
+      color: #fff;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: background 0.2s;
+    }
+    button:hover { background: #1a4a7a; }
+    button:active { background: #2a5a8a; }
+    button.active { background: #00d4ff; color: #000; }
+    .log {
+      background: #0f0f1a;
+      border-radius: 5px;
+      padding: 10px;
+      height: 250px;
+      overflow-y: auto;
+      font-family: 'Monaco', 'Menlo', monospace;
+      font-size: 0.8rem;
+    }
+    .log-entry {
+      padding: 5px;
+      border-bottom: 1px solid #1a1a2e;
+    }
+    .log-entry:last-child { border-bottom: none; }
+    .log-time { color: #666; margin-right: 10px; }
+    .log-type { 
+      color: #00d4ff; 
+      margin-right: 10px;
+      font-weight: bold;
+    }
+    .log-type.ir { color: #ff9f43; }
+    .data-preview {
+      background: #0f0f1a;
+      padding: 10px;
+      border-radius: 5px;
+      margin-top: 10px;
+      font-family: monospace;
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+    .temp-display {
+      font-size: 2rem;
+      font-weight: bold;
+      text-align: center;
+      padding: 15px;
+    }
+    .temp-value { color: #00ff88; }
+    .temp-unit { color: #888; font-size: 1rem; }
+    .alarm { color: #ff4444 !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📡 MQTT Simulator Dashboard</h1>
+    
+    <div class="grid">
+      <div class="card">
+        <h2>MQTT Connection</h2>
+        <div class="status">
+          <div id="mqttStatus" class="status-dot disconnected"></div>
+          <span id="mqttStatusText">Disconnected</span>
+        </div>
+        <div class="stats">
+          <div class="stat">
+            <div id="msgCount" class="stat-value">0</div>
+            <div class="stat-label">Messages</div>
+          </div>
+          <div class="stat">
+            <div id="uptime" class="stat-value">0:00</div>
+            <div class="stat-label">Uptime</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Mold Temperature</h2>
+        <div class="temp-display">
+          <span id="currentTemp" class="temp-value">--</span>
+          <span class="temp-unit">°C</span>
+        </div>
+        <div class="status">
+          <div id="simStatus" class="status-dot disconnected"></div>
+          <span id="simStatusText">Stopped</span>
+        </div>
+        <div class="controls">
+          <button id="btnStartTemp" onclick="startMoldTemp()">Start</button>
+          <button id="btnStopTemp" onclick="stopMoldTemp()">Stop</button>
+        </div>
+        <div id="tempData" class="data-preview">Waiting for data...</div>
+      </div>
+
+      <div class="card">
+        <h2>IR Camera</h2>
+        <div class="stats">
+          <div class="stat">
+            <div id="captureCount" class="stat-value">0</div>
+            <div class="stat-label">Captures</div>
+          </div>
+          <div class="stat">
+            <div id="pendingCount" class="stat-value">0</div>
+            <div class="stat-label">Pending</div>
+          </div>
+        </div>
+        <div class="controls">
+          <button id="btnCapture" onclick="triggerCapture()">📷 Capture</button>
+        </div>
+        <div id="captureData" class="data-preview">No captures yet...</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Message Log</h2>
+      <div id="log" class="log"></div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let startTime = Date.now();
+    let msgCount = 0;
+    let captureCount = 0;
+
+    socket.on('connect', () => {
+      console.log('Connected to server');
+    });
+
+    socket.on('stateUpdate', (state) => {
+      // Update MQTT status
+      const mqttEl = document.getElementById('mqttStatus');
+      const mqttText = document.getElementById('mqttStatusText');
+      if (state.mqttConnected) {
+        mqttEl.className = 'status-dot connected';
+        mqttText.textContent = 'Connected';
+      } else {
+        mqttEl.className = 'status-dot disconnected';
+        mqttText.textContent = 'Disconnected';
+      }
+
+      // Update simulation status
+      const simEl = document.getElementById('simStatus');
+      const simText = document.getElementById('simStatusText');
+      if (state.moldTempRunning) {
+        simEl.className = 'status-dot connected';
+        simText.textContent = 'Running';
+        document.getElementById('btnStartTemp').classList.add('active');
+        document.getElementById('btnStopTemp').classList.remove('active');
+      } else {
+        simEl.className = 'status-dot disconnected';
+        simText.textContent = 'Stopped';
+        document.getElementById('btnStartTemp').classList.remove('active');
+        document.getElementById('btnStopTemp').classList.add('active');
+      }
+
+      // Update message count
+      if (state.messagesSent) {
+        msgCount = state.messagesSent;
+        document.getElementById('msgCount').textContent = msgCount;
+      }
+    });
+
+    socket.on('message', (msg) => {
+      msgCount++;
+      document.getElementById('msgCount').textContent = msgCount;
+
+      // Update uptime
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      const mins = Math.floor(elapsed / 60);
+      const secs = elapsed % 60;
+      document.getElementById('uptime').textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+
+      // Add to log
+      const log = document.getElementById('log');
+      const entry = document.createElement('div');
+      entry.className = 'log-entry';
+      const time = new Date().toLocaleTimeString();
+      const typeClass = msg.type === 'ir_response' ? 'ir' : '';
+      entry.innerHTML = `<span class="log-time">${time}</span><span class="log-type ${typeClass}">${msg.type}</span><span>${msg.topic}</span>`;
+      log.insertBefore(entry, log.firstChild);
+
+      // Limit log entries
+      while (log.children.length > 50) {
+        log.removeChild(log.lastChild);
+      }
+
+      // Update data displays
+      if (msg.type === 'mold_temp') {
+        updateMoldTempDisplay(msg.data);
+      } else if (msg.type === 'ir_response') {
+        updateCaptureDisplay(msg.data);
+        captureCount++;
+        document.getElementById('captureCount').textContent = captureCount;
+      }
+    });
+
+    function updateMoldTempDisplay(data) {
+      const tempEl = document.getElementById('currentTemp');
+      tempEl.textContent = data.temperature.toFixed(1);
+      if (data.alarm) {
+        tempEl.classList.add('alarm');
+      } else {
+        tempEl.classList.remove('alarm');
+      }
+      document.getElementById('tempData').textContent = JSON.stringify(data, null, 2);
+    }
+
+    function updateCaptureDisplay(data) {
+      const el = document.getElementById('captureData');
+      if (data.status === 'success' && data.temperature_data) {
+        el.textContent = `Max: ${data.temperature_data.max}°C\nMin: ${data.temperature_data.min}°C\nAvg: ${data.temperature_data.avg}°C\nHotspot: (${data.temperature_data.hotspot.x}, ${data.temperature_data.hotspot.y}) @ ${data.temperature_data.hotspot.temp}°C`;
+      } else {
+        el.textContent = JSON.stringify(data, null, 2);
+      }
+    }
+
+    function startMoldTemp() {
+      socket.emit('control', { action: 'startMoldTemp' });
+    }
+
+    function stopMoldTemp() {
+      socket.emit('control', { action: 'stopMoldTemp' });
+    }
+
+    function triggerCapture() {
+      socket.emit('control', { action: 'triggerCapture' });
+      document.getElementById('pendingCount').textContent = 
+        parseInt(document.getElementById('pendingCount').textContent) + 1;
+    }
+
+    // Update uptime every second
+    setInterval(() => {
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      const mins = Math.floor(elapsed / 60);
+      const secs = elapsed % 60;
+      document.getElementById('uptime').textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+    }, 1000);
+  </script>
+</body>
+</html>

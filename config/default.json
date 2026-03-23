@@ -1,0 +1,26 @@
+{
+  "mqtt": {
+    "broker": "mqtt://localhost:1883",
+    "clientId": "mqtt-simulator",
+    "qos": 0,
+    "reconnectPeriod": 5000,
+    "connectTimeout": 30000
+  },
+  "topics": {
+    "moldTemp": {
+      "publish": "demo/factory1/area1/line1/mold_temp/main/telemetry",
+      "subscribe": "demo/factory1/area1/line1/mold_temp/main/command"
+    },
+    "irCamera": {
+      "command": "demo/factory1/area1/line1/ir_camera/main/command",
+      "response": "demo/factory1/area1/line1/ir_camera/main/response"
+    }
+  },
+  "simulation": {
+    "moldTempInterval": 2000,
+    "rateLimitMin": 100
+  },
+  "web": {
+    "port": 3000
+  }
+}
